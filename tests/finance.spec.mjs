@@ -172,3 +172,16 @@ test('v6.5.9 card bill adjustment is month-specific and does not debit cash',asy
  await page.reload();
  expect(await page.evaluate(()=>monthBills(ym(today())).total)).toBe(35000);
 });
+
+test('v6.5.10 shift workspace separates work month and pay month',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/index.html');
+ await page.evaluate(()=>{const s=blank(),m=ym(today());s.shiftJobs=[{id:'j',name:'勤務先',mode:'hourly',rate:1200,transport:500,close:31,pay:25,offset:1}];s.shifts=[{id:'s',job:'j',date:m+'-01',mode:'hourly',minutes:240,rate:1200,transport:500,start:'17:00',end:'21:00',rest:0},{id:'p',job:'j',date:addM(m,-1)+'-01',mode:'hourly',minutes:120,rate:1200,transport:500,start:'17:00',end:'19:00',rest:0}];s.inc=[{id:'i',date:m+'-25',type:'給与',amt:2900,actual:false}];localStorage.setItem('dp',JSON.stringify(s))});
+ await page.reload();
+ await page.locator('.homeactions .homeaction').nth(3).click();
+ await expect(page.locator('#shiftcalendar')).toBeVisible();
+ expect(await page.evaluate(()=>{const a=shiftWorkspaceSummary(ym(today()));return [a.gross,a.scheduled,a.pending]})).toEqual([4800,2900,2900]);
+ await page.getByRole('button',{name:'入出金予定',exact:true}).click();
+ await expect(page.locator('#shiftcalendar')).toHaveCount(0);
+ await page.getByRole('button',{name:'シフト・給与',exact:true}).click();
+ await expect(page.locator('#shiftcalendar')).toBeVisible();
+});
