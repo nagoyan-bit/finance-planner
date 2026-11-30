@@ -160,3 +160,15 @@ test('v6.5.8 mobile dashboard and entry-first layout',async({browser})=>{
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
  await page.close();
 });
+
+test('v6.5.9 card bill adjustment is month-specific and does not debit cash',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/index.html');
+ await page.evaluate(()=>{const s=blank(),m=ym(today());s.cash=100000;s.cards=[{id:'c',name:'テストカード',close:31,pay:27}];s.tx=[{id:'bill-t1',date:addM(m,-1)+'-01',amt:20000,pm:'credit',card:'c',cat:'食費'}];localStorage.setItem('dp',JSON.stringify(s))});
+ await page.reload();
+ await page.getByRole('button',{name:'確認・調整',exact:true}).click();
+ await page.locator('#billamount0').fill('35000');
+ await page.getByRole('button',{name:'請求額を保存',exact:true}).click();
+ expect(await page.evaluate(()=>({total:monthBills(ym(today())).total,next:monthBills(addM(ym(today()),1)).total,cash:S.cash,count:S.tx.length}))).toEqual({total:35000,next:0,cash:100000,count:1});
+ await page.reload();
+ expect(await page.evaluate(()=>monthBills(ym(today())).total)).toBe(35000);
+});
